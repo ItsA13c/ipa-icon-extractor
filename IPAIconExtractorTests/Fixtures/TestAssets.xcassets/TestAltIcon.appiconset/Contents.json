@@ -1,0 +1,9 @@
+{
+  "images" : [
+    { "filename" : "TestAltIcon-120.png", "idiom" : "iphone", "scale" : "2x", "size" : "60x60" },
+    { "filename" : "TestAltIcon-180.png", "idiom" : "iphone", "scale" : "3x", "size" : "60x60" },
+    { "filename" : "TestAltIcon-152.png", "idiom" : "ipad", "scale" : "2x", "size" : "76x76" },
+    { "filename" : "TestAltIcon-167.png", "idiom" : "ipad", "scale" : "2x", "size" : "83.5x83.5" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}

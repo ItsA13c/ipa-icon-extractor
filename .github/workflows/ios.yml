@@ -1,0 +1,132 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PROJECT: IPAIconExtractor.xcodeproj
+  SCHEME: IPAIconExtractor
+  APP_NAME: IPAIconExtractor
+
+jobs:
+  test:
+    name: Unit tests (iOS Simulator)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build compiled Assets.car fixture
+        run: ./scripts/make-test-fixture.sh
+
+      - name: Pick an available iPhone simulator
+        id: simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          runtimes = sorted((k for k in data if "SimRuntime.iOS-" in k), reverse=True)
+          for runtime in runtimes:
+              for device in data[runtime]:
+                  if device.get("isAvailable", True) and device.get("name", "").startswith("iPhone"):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "Selected simulator: $UDID"
+          xcrun simctl list devices available | grep -F "$UDID" || true
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        env:
+          SIM_UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          xcodebuild test \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Launch app in simulator and capture home screen
+        env:
+          SIM_UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          APP_PATH=$(find build/DerivedData/Build/Products -path '*iphonesimulator*' -name 'IPAIconExtractor.app' -type d | head -1)
+          if [[ -z "$APP_PATH" ]]; then
+            echo "Simulator app not found" >&2
+            exit 1
+          fi
+          xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl install "$SIM_UDID" "$APP_PATH"
+          xcrun simctl launch "$SIM_UDID" com.itsa13c.IPAIconExtractor
+          sleep 3
+          xcrun simctl io "$SIM_UDID" screenshot simulator-home.png
+          ls -lh simulator-home.png
+
+      - name: Upload simulator screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-home-screenshot
+          path: simulator-home.png
+          if-no-files-found: warn
+
+  build-and-release:
+    name: Build generic iOS IPA
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" == v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0-ci.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building version $VERSION"
+
+      - name: Build generic iOS app and package unsigned IPA
+        run: ./scripts/build-ipa.sh "${{ steps.version.outputs.version }}"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IPAIconExtractor-${{ steps.version.outputs.version }}-ipa
+          path: dist/*.ipa
+          if-no-files-found: error
+
+      - name: Publish GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          IPA=$(ls dist/*.ipa | head -1)
+          NOTES=$(cat <<EOF
+          Unsigned iOS build of **IPA Icon Extractor ${TAG#v}**, built for a generic iOS device on GitHub Actions macOS.
+
+          - Pick an \`.ipa\` in the app; it extracts the full-quality app icons and saves them as \`icon-1.png\`, \`icon-2.png\`, … in **Files → On My iPhone → IPA Icon Extractor → <App Name>**.
+          - Exports are PNGs at the highest resolution available in the IPA (bundle icons, \`Assets.car\`, and \`iTunesArtwork\`), including alternate and appearance icons.
+          - **Unsigned IPA:** sign it with AltStore, Sideloadly, or your own certificate before installing on a device.
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA" --clobber
+            gh release edit "$TAG" --title "IPA Icon Extractor ${TAG#v}" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" "$IPA" --title "IPA Icon Extractor ${TAG#v}" --notes "$NOTES" --latest
+          fi
