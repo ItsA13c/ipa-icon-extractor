@@ -57,30 +57,6 @@ jobs:
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Launch app in simulator and capture home screen
-        env:
-          SIM_UDID: ${{ steps.simulator.outputs.udid }}
-        run: |
-          APP_PATH=$(find build/DerivedData/Build/Products -path '*iphonesimulator*' -name 'IPAIconExtractor.app' -type d | head -1)
-          if [[ -z "$APP_PATH" ]]; then
-            echo "Simulator app not found" >&2
-            exit 1
-          fi
-          xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
-          xcrun simctl bootstatus "$SIM_UDID" -b
-          xcrun simctl install "$SIM_UDID" "$APP_PATH"
-          xcrun simctl launch "$SIM_UDID" com.itsa13c.IPAIconExtractor
-          sleep 3
-          xcrun simctl io "$SIM_UDID" screenshot simulator-home.png
-          ls -lh simulator-home.png
-
-      - name: Upload simulator screenshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: simulator-home-screenshot
-          path: simulator-home.png
-          if-no-files-found: warn
-
   build-and-release:
     name: Build generic iOS IPA
     needs: test

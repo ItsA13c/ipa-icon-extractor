@@ -46,9 +46,8 @@ The `dependencies` are just [ZIPFoundation](https://github.com/weichsel/ZIPFound
 `.github/workflows/ios.yml` runs on GitHub's `macos-15` runners:
 
 1. Compiles a test asset catalog with `actool`, packages a fixture `.ipa`, and runs the extraction tests on an iOS Simulator.
-2. Launches the app in the simulator and captures a home-screen screenshot artifact.
-3. Builds the app for `generic/platform=iOS` with signing disabled, packages `Payload/IPAIconExtractor.app` into an `.ipa`, and uploads it as a workflow artifact.
-4. On `v*` tags, publishes the IPA and notes to a GitHub Release.
+2. Builds the app for `generic/platform=iOS` with signing disabled, packages `Payload/IPAIconExtractor.app` into an `.ipa`, and uploads it as a workflow artifact.
+3. On `v*` tags, publishes the IPA and notes to a GitHub Release.
 
 Tagged releases are **unsigned**. iOS will not install them as-is; sign the IPA with AltStore, Sideloadly, or your own development certificate first.
 

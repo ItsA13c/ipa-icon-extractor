@@ -385,7 +385,7 @@ struct IPAExtractor {
         if neutral {
             return identifier == 0 ? "Any" : "Appearance \(identifier)"
         }
-        return identifier == 0 ? cleaned : "\(cleaned) \(identifier)"
+        return cleaned
     }
 
     // MARK: - Archive helpers
