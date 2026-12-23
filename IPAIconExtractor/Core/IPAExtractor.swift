@@ -160,7 +160,7 @@ struct IPAExtractor {
             }
             let catalogURL = temporaryDirectory.appendingPathComponent("Assets.car")
             do {
-                try archive.extract(catalogEntry.entry, to: catalogURL)
+                _ = try archive.extract(catalogEntry.entry, to: catalogURL)
                 progress(ExtractionProgress(fraction: 0.55, message: "Extracting icons from Assets.car…"))
                 var catalogCandidates = 0
                 do {
@@ -375,7 +375,7 @@ struct IPAExtractor {
 
     private static func normalizedAppearance(_ raw: String, identifier: Int) -> String {
         var cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        for prefix in ["UIAppearanceName", "CUIAppearanceName"] where cleaned.hasPrefix(prefix) {
+        for prefix in ["UIAppearanceName", "CUIAppearanceName", "UIAppearance", "CUIAppearance"] where cleaned.hasPrefix(prefix) {
             cleaned.removeFirst(prefix.count)
         }
         let neutral = cleaned.isEmpty
